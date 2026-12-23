@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#050811" />
+<meta name="description" content="Precision Drik-style Sanskrit Panchanga with live device GPS tracking, celestial Tithi clock, sunrise calendar, finder, and offline PWA support." />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Samvatsara" />
+<title>SAMVATSARA — Sanskrit Panchanga V5.3</title>
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" type="image/png" href="./icons/favicon.png" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<canvas id="starfield" aria-hidden="true"></canvas>
+
+<div class="app">
+  <header>
+    <div class="header-tools">
+      <button id="installAppBtn" class="quiet-btn install-btn" type="button" hidden>Install App</button>
+    </div>
+    <div class="brand" lang="sa">संवत्सर</div>
+    <div class="brand-en">SAMVATSARA · SANSKRIT PANCHANGA</div>
+    <button id="openLocationBtn" class="location-line" type="button" aria-haspopup="dialog" aria-controls="locationModal">
+      <span class="loc-pin" aria-hidden="true">⌖</span>
+      <strong id="headerLocationLabel">Sapperton, New Westminster, BC</strong>
+      <span class="loc-sep" aria-hidden="true">·</span>
+      <span id="headerZoneLabel">Pacific Time</span>
+      <span id="headerSourceTag" class="loc-tag">Default</span>
+      <span class="loc-change" aria-hidden="true">Change</span>
+    </button>
+  </header>
+
+  <div id="appError" class="alert" role="alert"></div>
+
+  <main id="view-home" class="view active">
+    <section class="card hero" aria-live="polite">
+      <div id="homeDate" class="hero-date">Calculating local date…</div>
+      <div class="eyebrow">Current Tithi</div>
+      <h1 id="homeTithi" class="hero-tithi">—</h1>
+      <div id="homeSub" class="hero-sub">Loading astronomical data…</div>
+      <div id="homeContext" class="hero-context"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">The five limbs</div>
+          <h2>Pañchāṅga</h2>
+        </div>
+        <div class="small" id="sunriseReference">Live moment</div>
+      </div>
+      <div class="anghas" id="angaCards"></div>
+    </section>
+
+    <section class="card clock-card">
+      <div class="card-head" style="width:100%;margin-bottom:0">
+        <div>
+          <div class="eyebrow">Celestial timepiece</div>
+          <h2>Time &amp; Tithi</h2>
+        </div>
+        <div class="switch" role="group" aria-label="Clock mode">
+          <button id="mode-time" class="active" type="button">Time</button>
+          <button id="mode-tithi" type="button">Tithi</button>
+        </div>
+      </div>
+      <div class="clock-wrap">
+        <canvas id="panchangaClock" width="420" height="420" role="img" aria-label="Clock showing local time and lunar progress"></canvas>
+      </div>
+      <div id="clockCaption" class="clock-note">Tithi and Nakshatra progress are measured live from their calculated transition instants.</div>
+    </section>
+
+    <section class="card">
+      <div class="tabs" role="tablist" aria-label="Panchanga details">
+        <button class="tab active" data-tab="identity" role="tab" aria-selected="true" type="button">Identity</button>
+        <button class="tab" data-tab="transitions" role="tab" aria-selected="false" type="button">Transitions</button>
+        <button class="tab" data-tab="muhurta" role="tab" aria-selected="false" type="button">Muhurta</button>
+        <button class="tab" data-tab="astronomy" role="tab" aria-selected="false" type="button">Astronomy</button>
+      </div>
+      <div id="detailsContent" class="details-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">Explore time</div>
+          <h2>Time Machine</h2>
+        </div>
+        <div class="small" id="timeMachineValue">Live</div>
+      </div>
+      <div class="time-machine">
+        <span class="time-label" id="timeMachineLabel">Today</span>
+        <input id="timeSlider" type="range" min="-30" max="30" step="1" value="0" aria-label="Shift the displayed date by days" />
+        <button id="resetTime" class="quiet-btn" type="button">Live</button>
+      </div>
+      <p class="small" style="margin:11px 0 0">Moves the displayed moment forward or backward by whole days while keeping the active location’s clock time. Calendar and Finder remain independent.</p>
+    </section>
+  </main>
+
+  <main id="view-calendar" class="view">
+    <section class="card">
+      <div class="calendar-head">
+        <button id="prevMonth" type="button" aria-label="Previous month">‹</button>
+        <div id="calendarTitle" class="calendar-title">—</div>
+        <div style="display:flex;gap:6px">
+          <button id="calendarToday" type="button" class="quiet-btn">Today</button>
+          <button id="nextMonth" type="button" aria-label="Next month">›</button>
+        </div>
+      </div>
+      <div class="weekdays" aria-hidden="true">
+        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+      </div>
+      <div id="calendarGrid" class="calendar-grid" role="grid" aria-label="Monthly Panchanga calendar"></div>
+      <div class="calendar-legend">
+        <span><i class="dot"></i>Purnima</span>
+        <span><i class="dot" style="background:#8fb8df"></i>Amavasya</span>
+        <span>Day values are taken at local sunrise</span>
+      </div>
+      <div id="calendarStatus" class="small" style="margin-top:9px"></div>
+    </section>
+
+    <section id="calendarDetail" class="card date-details" style="display:none">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">Sunrise Panchanga</div>
+          <h2 id="calendarDetailDate">Selected date</h2>
+        </div>
+        <span class="small" id="calendarDetailLocation">—</span>
+      </div>
+      <div id="calendarDetailSummary"></div>
+      <div class="tabs" style="margin-top:15px">
+        <button class="tab active" data-cal-tab="identity" type="button">Identity</button>
+        <button class="tab" data-cal-tab="transitions" type="button">Transitions</button>
+        <button class="tab" data-cal-tab="muhurta" type="button">Muhurta</button>
+        <button class="tab" data-cal-tab="astronomy" type="button">Astronomy</button>
+      </div>
+      <div id="calendarDetailContent" class="details-grid"></div>
+    </section>
+  </main>
+
+  <main id="view-search" class="view">
+    <section class="card">
+      <div class="eyebrow">Exact moment lookup</div>
+      <h2>Date &amp; Time to Pañchāṅga</h2>
+      <p class="section-copy" id="dateSearchIntro">Enter a local date and time for your active location to calculate Tithi, Nakshatra, Nitya Yoga and Karana at that exact instant.</p>
+      <div class="form-grid">
+        <div class="field"><label for="searchDate">LOCAL DATE</label><input id="searchDate" type="date" /></div>
+        <div class="field"><label for="searchTime">LOCAL TIME</label><input id="searchTime" type="time" value="12:00" /></div>
+      </div>
+      <div class="form-actions">
+        <button id="runDateSearch" class="primary" type="button">Calculate Pañchāṅga</button>
+        <span class="small" id="dateSearchZoneNote">—</span>
+      </div>
+      <div id="dateSearchStatus" class="status" style="margin-top:10px" aria-live="polite"></div>
+      <div id="dateSearchResult" class="result"></div>
+    </section>
+
+    <section class="card">
+      <div class="eyebrow">Find a future date</div>
+      <h2>Advanced Pañchāṅga Finder</h2>
+      <p class="section-copy">Search combinations of Amānta Māsa, Paksha, Tithi, Nakshatra, Nitya Yoga and Karana. By default, each day is evaluated at local sunrise. You can also match a selected Tithi occurring at any time during the local civil date.</p>
+      <div class="form-grid">
+        <div class="field"><label for="filterMasa">LUNAR MONTH · AMĀNTA</label><select id="filterMasa"><option value="0">Any month</option></select></div>
+        <div class="field"><label for="filterPaksha">PAKSHA</label><select id="filterPaksha"><option value="0">Any Paksha</option><option value="1">Shukla Paksha</option><option value="2">Krishna Paksha</option></select></div>
+        <div class="field"><label for="filterTithi">TITHI</label><select id="filterTithi"><option value="0">Any Tithi</option></select></div>
+        <div class="field"><label for="filterTithiMode">TITHI MATCHING</label><select id="filterTithiMode"><option value="sunrise">Prevailing at sunrise</option><option value="overlap">Occurs during the local date</option></select></div>
+        <div class="field"><label for="filterNakshatra">NAKSHATRA</label><select id="filterNakshatra"><option value="0">Any Nakshatra</option></select></div>
+        <div class="field"><label for="filterYoga">NITYA YOGA</label><select id="filterYoga"><option value="0">Any Yoga</option></select></div>
+        <div class="field"><label for="filterKarana">KARANA</label><select id="filterKarana"><option value="">Any Karana</option></select></div>
+        <div class="field"><label for="rangeStart">FROM</label><input id="rangeStart" type="date" /></div>
+        <div class="field"><label for="rangeEnd">TO · MAX 2 YEARS</label><input id="rangeEnd" type="date" /></div>
+      </div>
+      <div class="form-actions">
+        <button id="runAdvancedSearch" class="primary" type="button">Find dates</button>
+        <span class="small">Tithi can match at sunrise or throughout the local date; other selected limbs use sunrise.</span>
+      </div>
+      <div id="advancedStatus" class="status" style="margin-top:10px" aria-live="polite"></div>
+      <div id="advancedResults" class="result"></div>
+    </section>
+  </main>
+
+  <main id="view-method" class="view">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">App &amp; offline status</div>
+          <h2>Samvatsara V5.3 PWA</h2>
+        </div>
+        <span id="pwaStatusBadge" class="chip">Checking…</span>
+      </div>
+      <div class="details-grid" id="appStatusGrid"></div>
+      <div class="form-actions">
+        <button id="methodLocationBtn" class="quiet-btn" type="button">Manage Location &amp; GPS</button>
+        <button id="methodInstallBtn" class="primary" type="button" hidden>Install App</button>
+      </div>
+      <p class="small" style="margin:12px 0 0" id="installHint">On iOS Safari, tap Share → “Add to Home Screen”. On Chrome/Edge/Android, use the Install button or browser menu to install offline.</p>
+    </section>
+
+    <section class="card">
+      <div class="eyebrow">Calculation profile</div>
+      <h2>Methodology &amp; Conventions</h2>
+      <p class="section-copy">This release tracks your live device location (or any selected preset/custom location) using a Drik-style Sanskrit Panchanga profile: Lahiri ayanāṃśa, Amānta lunar months, and Chaitrādi Samvatsara. Calculation preferences are architected for optional controls in a future update.</p>
+      <div class="method-grid" id="methodGrid"></div>
+      <div class="notice" style="margin-top:14px">Important: Panchanga traditions can differ in ayanāṃśa, ephemeris, month assignment, year reckoning and observance rules. The Finder reports astronomical Tithi matches; it does not decide Smārta or Vaiṣṇava Ekādaśī observance, Dashamī-Viddha rules, Hari Vāsara or Pāraṇa. Festival, Vrata and Muhurta decisions should be cross-checked against the specific tradition followed by your family or temple.</div>
+    </section>
+
+    <section class="card">
+      <div class="eyebrow">Traditional names</div>
+      <h2>Terminology</h2>
+      <div class="details-grid">
+        <div class="detail"><div class="detail-label">Tithi</div><div class="detail-value">Lunar day, measured in 12° increments of Sun–Moon elongation.</div></div>
+        <div class="detail"><div class="detail-label">Paksha</div><div class="detail-value">Shukla (waxing) or Krishna (waning) half of the lunar month.</div></div>
+        <div class="detail"><div class="detail-label">Nakshatra</div><div class="detail-value">One of 27 equal divisions of the sidereal lunar path, with four Padas.</div></div>
+        <div class="detail"><div class="detail-label">Nitya Yoga</div><div class="detail-value">One of 27 divisions of the combined sidereal longitudes of Sun and Moon.</div></div>
+        <div class="detail"><div class="detail-label">Karana</div><div class="detail-value">One half of a Tithi, measured in 6° increments.</div></div>
+        <div class="detail"><div class="detail-label">Amānta Māsa</div><div class="detail-value">Lunar month reckoned from one New Moon to the next.</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="nav" aria-label="Main navigation">
+  <button class="active" data-view="home" type="button">Home</button>
+  <button data-view="calendar" type="button">Calendar</button>
+  <button data-view="search" type="button">Finder</button>
+  <button data-view="method" type="button">Method</button>
+</nav>
+
+<!-- Location & Live GPS Dialog -->
+<div id="locationModal" class="modal-backdrop" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="locationModalTitle">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">Observer coordinates</div>
+        <h2 id="locationModalTitle">Location &amp; GPS</h2>
+      </div>
+      <button id="closeLocationBtn" class="quiet-btn icon-btn" type="button" aria-label="Close location dialog">✕</button>
+    </div>
+
+    <div class="gps-box">
+      <div class="gps-current" id="modalCurrentSummary"></div>
+      <div class="form-actions" style="margin-top:12px">
+        <button id="useGpsBtn" class="primary" type="button">⌖ Use Device GPS</button>
+        <label class="toggle-row" for="liveGpsToggle">
+          <input id="liveGpsToggle" type="checkbox" />
+          <span>Auto-track movement</span>
+        </label>
+      </div>
+      <div id="gpsStatus" class="status" style="margin-top:9px" aria-live="polite"></div>
+    </div>
+
+    <div class="modal-section">
+      <div class="field">
+        <label for="citySearchInput">OFFLINE CITY PRESETS</label>
+        <input id="citySearchInput" type="search" placeholder="Search city or country (e.g. Mumbai, Vancouver, Tokyo)…" autocomplete="off" />
+      </div>
+      <div id="presetCityList" class="city-list"></div>
+    </div>
+
+    <div id="savedLocationsSection" class="modal-section" hidden>
+      <div class="detail-label" style="margin-bottom:8px">Saved locations</div>
+      <div id="savedLocationsList" class="city-list"></div>
+    </div>
+
+    <details class="modal-section manual-details">
+      <summary>Enter exact coordinates manually</summary>
+      <div class="form-grid" style="margin-top:12px">
+        <div class="field"><label for="manualLabel">LABEL</label><input id="manualLabel" type="text" placeholder="e.g. Home Temple" maxlength="80" /></div>
+        <div class="field"><label for="manualTz">TIME ZONE (IANA)</label><select id="manualTz"></select></div>
+        <div class="field"><label for="manualLat">LATITUDE (°)</label><input id="manualLat" type="number" step="0.0001" min="-89.9" max="89.9" placeholder="49.2308" /></div>
+        <div class="field"><label for="manualLon">LONGITUDE (°)</label><input id="manualLon" type="number" step="0.0001" min="-180" max="180" placeholder="-122.8918" /></div>
+        <div class="field"><label for="manualElev">ELEVATION (M)</label><input id="manualElev" type="number" step="1" min="-500" max="9000" value="0" /></div>
+      </div>
+      <div class="form-actions">
+        <button id="applyManualBtn" class="primary" type="button">Apply Coordinates</button>
+        <button id="saveManualBtn" class="quiet-btn" type="button">Apply &amp; Save</button>
+      </div>
+      <div id="manualStatus" class="status" style="margin-top:8px" aria-live="polite"></div>
+    </details>
+  </div>
+</div>
+
+<!-- Astronomy Engine loader: tries local vendored copy first, then caches CDN copy via Service Worker. -->
+<script>
+  window.__astronomySource = 'loading';
+  (function loadAstronomy() {
+    function loadScript(src, sourceLabel, onFail) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = function () {
+        window.__astronomySource = sourceLabel;
+        window.dispatchEvent(new CustomEvent('samvatsara:astronomy-ready'));
+      };
+      s.onerror = onFail;
+      document.head.appendChild(s);
+    }
+    loadScript('./vendor/astronomy.browser.min.js', 'Bundled locally (offline)', function () {
+      loadScript(
+        'https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js',
+        'CDN (cached by Service Worker)',
+        function () {
+          window.__astronomySource = 'unavailable';
+          var el = document.getElementById('appError');
+          if (el) {
+            el.style.display = 'block';
+            el.textContent = 'The astronomy library could not be loaded. Connect to the internet once to cache it offline, or run scripts/vendor-offline.sh to bundle it locally.';
+          }
+        }
+      );
+    });
+  })();
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
